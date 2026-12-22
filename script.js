@@ -38,6 +38,9 @@ async function festa(texto) {
 }
 
 WA.onInit().then(() => {
+  // No espaço próprio (link com /@/) só entra quem fez login: a conta guarda nome, boneco, mesa e lugar
+  if (WA.room.id.includes("/@/") && !WA.player.isLogged) { WA.nav.goToLogin(); return; }
+
   // Um boneco por pessoa: quando ela abre de novo, a aba antiga sai da sala
   const eu = { u: WA.player.uuid || WA.player.id, t: Date.now(), n: Math.random() };
   let saindo = false;
