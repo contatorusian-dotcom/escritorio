@@ -51,15 +51,16 @@ WA.onInit().then(() => {
   WA.event.broadcast("entrei", eu);
 
   // Volta para onde parou na última vez
-  let ultima = WA.player.state.lugar4; // mudar o nome quando a planta mudar
+  let ultima = WA.player.state.lugar4, antes; // mudar o nome quando a planta mudar
   const voltar = ultima && Number.isFinite(ultima.x) && Number.isFinite(ultima.y) ? WA.player.teleport(ultima.x, ultima.y) : Promise.resolve();
   voltar.catch(() => {}).then(() => setInterval(async () => {
     if (saindo) return;
-    const { x, y } = await WA.player.getPosition();
-    if (ultima && ultima.x === x && ultima.y === y) return;
+    const { x, y } = await WA.player.getPosition(), parado = antes && antes.x === x && antes.y === y;
+    antes = { x, y };
+    if (!parado || ultima && ultima.x === x && ultima.y === y) return; // só grava quando a pessoa para, para não pesar enquanto anda
     ultima = { x, y };
     WA.player.state.saveVariable("lugar4", ultima, { persist: true, scope: "room" });
-  }, 1000));
+  }, 700));
 
   // O contorno do boneco mostra o status do dia escolhido em "Hoje"
   const CORES = { livre: [198, 244, 50], call: [255, 107, 94], foco: [111, 195, 255], pausa: [255, 184, 77] };
@@ -188,6 +189,25 @@ WA.onInit().then(() => {
     });
     setTimeout(() => { if (avisoAberto === m) tiraConvite(); }, 25000);
   });
+
+  // Chamar alguém: toca no navegador da pessoa até ela atender, mesmo com o escritório em outra aba
+  const meu = String(eu.n);
+  let tocando;
+  const paraToque = () => { if (!tocando) return; clearTimeout(tocando.t); somToque.stop(); tocando.m.remove(); tocando = undefined; };
+  const somToque = som("toque.wav");
+  WA.event.on("quem").subscribe(({ data: de }) => { if (de !== meu && !saindo) WA.event.broadcast("presente", { para: de, id: meu, n: WA.player.name, fora: document.hidden }); });
+  WA.event.on("chamar").subscribe(({ data: c }) => {
+    if (c?.para !== meu || saindo) return;
+    paraToque(); tiraConvite();
+    const nome = String(c.nome).slice(0, 40);
+    somToque.play({ volume: 0.8, loop: true });
+    tocando = { t: setTimeout(paraToque, 25000), m: WA.ui.displayActionMessage({ message: `${nome} está chamando você. Aperte ESPAÇO para ir até lá`, callback: () => {
+      paraToque();
+      if (Number.isFinite(c.x) && Number.isFinite(c.y)) WA.player.teleport(c.x, c.y);
+      WA.event.broadcast("atendi", { para: c.de, id: meu, n: WA.player.name });
+    } }) };
+  });
+  WA.ui.actionBar.addButton({ id: "chamar", label: "Chamar", toolTip: "Tocar no navegador de quem está na sala", callback: () => janela("chamar.html#" + meu, "Chamar alguém") });
 
   // Agenda: avisa 5 minutos antes e na hora
   const avisados = new Set();
