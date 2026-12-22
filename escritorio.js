@@ -245,29 +245,84 @@ WA.onInit().then(() => {
     setTimeout(() => { if (avisoAberto === m) tiraConvite(); }, 25000);
   });
 
-  // Vigia da conversa: às vezes a plataforma não junta quem entrou há pouco e ficou parado, e ninguém se ouve.
-  // Se há alguém ao lado fora da conversa, um passo de 1 ponto faz o servidor juntar os dois
-  const conversa = new Set();
+  // Salas fechadas: quem está dentro fala com a sala inteira, em qualquer lugar dela. A propriedade speakerMegaphone do mapa
+  // desliga a conversa por proximidade ali (senão quem está colado se ouviria em dobro); o som e a câmera vêm deste espaço
+  const INTEIRAS = ["reuniao", "socios", "cliente", "arena"], RET = {};
+  WA.room.getTiledMap().then(m => { for (const l of m.layers) for (const o of l.objects || []) if (INTEIRAS.includes(o.name)) RET[o.name] = o; });
+  const naInteira = p => Object.values(RET).some(r => p.x >= r.x && p.x < r.x + r.width && p.y >= r.y && p.y < r.y + r.height);
+  const mundo = WA.room.id.replace(/[^\w]+/g, "-");
+  let querSala, naSala, espaco, trocando = false;
+  const ajustaSala = async () => {
+    if (trocando) return;
+    trocando = true;
+    while (naSala !== querSala) {
+      const alvo = querSala;
+      try {
+        if (espaco) { espaco.leave(); espaco = undefined; }
+        naSala = undefined;
+        if (alvo) { espaco = await WA.spaces.joinSpace("sala-" + alvo + "-" + mundo, "everyone", ["cameraState", "microphoneState", "screenSharingState"]); naSala = alvo; }
+      } catch (e) { console.warn("Sala", alvo, e); await new Promise(r => setTimeout(r, 1500)); }
+    }
+    trocando = false;
+  };
+  for (const s of INTEIRAS) {
+    WA.room.area.onEnter(s).subscribe(() => { querSala = s; ajustaSala(); });
+    WA.room.area.onLeave(s).subscribe(() => { if (querSala === s) querSala = undefined; ajustaSala(); });
+  }
+
+  // "Não perturbe" e "Ocupado" cortam o som e ficam guardados de um dia para o outro: cada entrada começa disponível
+  WA.player.setStatus("ONLINE");
+
+  // Fora das salas: chegou perto, fala. O servidor só junta quem para a 2 quadros de uma pessoa sozinha ou a 1,5 quadro do CENTRO
+  // de uma conversa, então o terceiro que encosta em alguém ficava de fora. Aqui quem parou perto é puxado para dentro do círculo
+  const PERTO = 90, conversa = new Set();
   const encontro = WA.player.proximityMeeting;
-  encontro.onJoin().subscribe(l => { conversa.clear(); for (const p of l) conversa.add(p.playerId); });
-  encontro.onParticipantJoin().subscribe(p => conversa.add(p.playerId));
-  encontro.onParticipantLeave().subscribe(p => conversa.delete(p.playerId));
-  encontro.onLeave().subscribe(() => conversa.clear());
+  const contaConversa = () => WA.player.state.saveVariable("conv", [...conversa], { public: true, persist: false, scope: "room" });
+  const mudaConversa = f => { f(); contaConversa(); };
+  encontro.onJoin().subscribe(l => mudaConversa(() => { conversa.clear(); for (const p of l) conversa.add(p.playerId); }));
+  encontro.onParticipantJoin().subscribe(p => mudaConversa(() => conversa.add(p.playerId)));
+  encontro.onParticipantLeave().subscribe(p => mudaConversa(() => conversa.delete(p.playerId)));
+  encontro.onLeave().subscribe(() => mudaConversa(() => conversa.clear()));
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const livre = (x, y) => [[-7, 2], [7, 2], [-7, 14], [7, 14]].every(([a, b]) => { const i = Math.floor((x + a) / 32), j = Math.floor((y + b) / 32); return FIXO[j]?.[i] === "0" && !tela.colisoes.has(i + "," + j); });
+  const caminho = (a, b) => { for (let k = 1; k <= 8; k++) if (!livre(a.x + (b.x - a.x) * k / 8, a.y + (b.y - a.y) * k / 8)) return false; return true; };
+  // Lugar livre mais perto de mim dentro do círculo, sem ficar em cima de ninguém
+  const encaixe = (p, c, raio, gente) => {
+    let melhor;
+    for (let r = raio; r >= 16; r -= 8) for (let g = 0; g < 360; g += 15) {
+      const q = { x: Math.round(c.x + r * Math.cos(g * Math.PI / 180)), y: Math.round(c.y + r * Math.sin(g * Math.PI / 180)) }, d = dist(p, q);
+      if ((!melhor || d < melhor.d) && gente.every(o => dist(o, q) >= 26) && !naInteira(q) && caminho(p, q)) melhor = { ...q, d };
+    }
+    return melhor;
+  };
   WA.players.configureTracking({ players: true, movement: true }).then(() => {
-    let onde, faltando = "", vezes = 0, passo = 1;
+    let onde, faltando = "", vezes = 0, passo = 1, parei = Date.now();
+    const vistos = new Map(); // quando cada um parou, para só quem chegou por último se mexer
     setInterval(async () => {
       if (saindo) return;
-      const p = await WA.player.getPosition(), parado = onde && onde.x === p.x && onde.y === p.y;
+      const p = await WA.player.getPosition(), parado = onde && onde.x === p.x && onde.y === p.y, agora = Date.now();
+      if (!parado) parei = agora;
       onde = p;
-      const fora = [...WA.players.list()].filter(o => o.position && Math.hypot(o.position.x - p.x, o.position.y - p.y) < 60 && !conversa.has(o.playerId)).map(o => o.playerId).sort().join();
-      if (fora !== faltando) { faltando = fora; vezes = 0; return; }
-      if (!fora || !parado) return;
+      const todos = [...WA.players.list()].filter(o => o.position);
+      for (const o of todos) { const v = vistos.get(o.playerId); if (!v || v.x !== o.position.x || v.y !== o.position.y) vistos.set(o.playerId, { ...o.position, t: agora }); }
+      if (querSala || naInteira(p)) { faltando = ""; vezes = 0; return; }
+      const fora = todos.filter(o => dist(o.position, p) < PERTO && !conversa.has(o.playerId) && !naInteira(o.position)).sort((a, b) => dist(a.position, p) - dist(b.position, p));
+      const chave = fora.map(o => o.playerId).sort().join();
+      if (chave !== faltando) { faltando = chave; vezes = 0; }
+      if (!fora.length || !parado || conversa.size) return; // quem já está conversando fica quieto: é o outro que entra
+      const o = fora[0], grupo = [o.playerId, ...(o.state.conv || [])], gente = todos.filter(t => grupo.includes(t.playerId)).map(t => t.position);
+      if (agora - vistos.get(o.playerId).t < 700) return; // o outro ainda está andando
+      if (gente.length === 1 && vistos.get(o.playerId).t > parei && vezes < 4) { vezes++; return; } // ele chegou depois: é ele que se encaixa
       vezes++;
-      if (vezes > 12 || vezes > 3 && vezes % 4) return; // três tentativas seguidas e depois mais espaçadas
+      if (vezes > 14 || vezes > 6 && vezes % 4) return; // seis tentativas seguidas e depois mais espaçadas
+      const c = { x: gente.reduce((s, g) => s + g.x, 0) / gente.length, y: gente.reduce((s, g) => s + g.y, 0) / gente.length };
+      const limite = gente.length > 1 ? 44 : 58;
       passo = -passo;
-      onde = { x: p.x + passo, y: p.y };
-      WA.player.teleport(onde.x, onde.y).catch(() => {});
-    }, 1000);
+      const q = dist(p, c) > limite ? encaixe(p, c, limite - 4, todos.map(t => t.position)) : { x: p.x + passo, y: p.y }; // já está dentro: 1 ponto faz o servidor olhar de novo
+      if (!q) return;
+      onde = { x: q.x, y: q.y };
+      WA.player.teleport(q.x, q.y).catch(() => {});
+    }, 700);
   });
 
   // Chamar alguém: toca no navegador da pessoa até ela atender, mesmo com o escritório em outra aba
