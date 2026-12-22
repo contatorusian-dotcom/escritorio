@@ -4,7 +4,8 @@ const outroTamanho = (t, n) => { const f = TAMANHOS.find(f => f.includes(t)); re
 const VAZIO = { x: [], n: [], t: 0 };
 // O dono grava em "moveis"; quem ele liberar, em "moveiseditor". Vale a versão mais nova
 const estadoMoveis = () => !LOCAL() && !COM_LOGIN() ? VAZIO : [WA.state.moveis, WA.state.moveiseditor].filter(m => Array.isArray(m?.x) && Array.isArray(m?.n)).sort((a, b) => (b.t || 0) - (a.t || 0))[0] || VAZIO;
-const itensDe = m => [...ORIGINAL.filter(i => !m.x.includes(i[0])), ...m.n].filter(i => Array.isArray(i) && CATALOGO[i[1]] && Number.isInteger(i[2]) && Number.isInteger(i[3]));
+const itensDe = m => [...ORIGINAL.filter(i => !m.x.includes(i[0])), ...m.n].filter(i => Array.isArray(i) && !/^b\d+$/.test(i[0]) && // b…: móveis da planta antiga
+   CATALOGO[i[1]] && Number.isInteger(i[2]) && Number.isInteger(i[3]));
 const itensAgora = () => itensDe(estadoMoveis());
 const mesasAgora = () => itensAgora().filter(i => i[1].startsWith("est") && !i[1].startsWith("estante")).map(([i, , x, y]) => [i, x, y]);
 const LOCAL = () => /^http:\/\/localhost[:/]/.test(WA.room.mapURL);

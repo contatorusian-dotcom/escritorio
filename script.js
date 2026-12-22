@@ -51,14 +51,14 @@ WA.onInit().then(() => {
   WA.event.broadcast("entrei", eu);
 
   // Volta para onde parou na última vez
-  let ultima = WA.player.state.lugar3; // mudar o nome quando a planta mudar
+  let ultima = WA.player.state.lugar4; // mudar o nome quando a planta mudar
   const voltar = ultima && Number.isFinite(ultima.x) && Number.isFinite(ultima.y) ? WA.player.teleport(ultima.x, ultima.y) : Promise.resolve();
   voltar.catch(() => {}).then(() => setInterval(async () => {
     if (saindo) return;
     const { x, y } = await WA.player.getPosition();
     if (ultima && ultima.x === x && ultima.y === y) return;
     ultima = { x, y };
-    WA.player.state.saveVariable("lugar3", ultima, { persist: true, scope: "room" });
+    WA.player.state.saveVariable("lugar4", ultima, { persist: true, scope: "room" });
   }, 1000));
 
   // O contorno do boneco mostra o status do dia escolhido em "Hoje"
