@@ -20,7 +20,7 @@ async function vai(px,py){
 }
 function abre(px,py,titulo,l){fecha();menu=document.createElement("div");menu.id="m";menu.setAttribute("role","menu");if(titulo){const p=document.createElement("p");p.textContent=titulo;menu.append(p)}
   for(const[t,f,c]of l){const e=document.createElement("button");e.textContent=t;if(c)e.className=c;e.setAttribute("role","menuitem");e.onclick=async()=>{fecha();devolve();try{await f()}catch{abre(px,py,"Não foi possível salvar. Só o dono do escritório muda os móveis.",[["Fechar",()=>{}]])}};menu.append(e)}
-  b.append(menu);menu.style.left=Math.min(px,LARG*T-menu.offsetWidth-4)+"px";menu.style.top=Math.min(py,ALT*T-menu.offsetHeight-4)+"px"}
+  b.append(menu);menu.style.left=Math.min(px,LARG*T-menu.offsetWidth-4)+"px";menu.style.top=Math.min(py,ALT*T-menu.offsetHeight-4)+"px";setTimeout(devolve)} // sem isto a plataforma marca a pessoa como ausente
 function menuMovel(i,px,py){const[id,t,x,y]=i,dono=(WA.state.mesas||{})[id],l=[["Ir até aqui",()=>vai(px,py)]];
   if(podeEditar()){const op=[["Aumentar",1],["Diminuir",-1]].map(([n,d])=>[n,outroTamanho(t,d)]).filter(o=>o[1]);
     for(const[n,nt]of op)l.push([n,async()=>{if(!cabe(nt,x,y,id))return abre(px,py,"Não cabe nesse espaço",[["Fechar",()=>{}]]);await trocaMovel(id,[id,nt,x,y])}]);
