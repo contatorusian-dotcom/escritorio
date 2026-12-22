@@ -1,11 +1,20 @@
-<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sino de vendas</title><link rel="stylesheet" href="estilo.css"><script src="https://play.workadventu.re/iframe_api.js"></script><script src="dados.js"></script></head><body><form id="f"><h1>Sino de vendas</h1><p>O sino tocou para todo mundo. Registre a venda para subir o ranking e a meta.</p><label for="n">Quem fechou</label><input id="n" maxlength="30" required>
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sino de vendas</title><link rel="stylesheet" href="estilo.css"><script src="https://play.workadventu.re/iframe_api.js"></script><script src="dados.js"></script><style>.l small{display:block;color:#c4c8cd;font-size:14px}#c{margin-top:14px}</style></head><body><form id="f"><h1>Sino de vendas</h1><p>O sino tocou para todo mundo. Cadastre a venda para subir o ranking e a meta.</p>
+<label for="n">Quem fechou</label><input id="n" maxlength="30" required>
+<label for="cl">Nome do cliente</label><input id="cl" maxlength="50" autocomplete="off" required>
+<label for="lo">Nome da loja</label><input id="lo" maxlength="50" autocomplete="off" required>
 <label for="m">Plataforma</label><select id="m"><option>Mercado Livre</option><option>Shopee</option><option>Amazon</option><option>TikTok Shop</option></select>
-<button class="p">Registrar venda</button><p id="s" role="status" style="margin-top:12px"></p></form>
-<h2>Ranking do mês</h2><div id="r"></div>
+<label for="v">Valor da venda (R$)</label><input id="v" inputmode="decimal" maxlength="16" placeholder="1.800,00" autocomplete="off" required>
+<button class="p">Cadastrar venda</button><p id="s" role="status" style="margin-top:12px"></p></form>
+<h2>Ranking do mês</h2><div id="r"></div><h2>Vendas do mês</h2><p id="t"></p><div id="q"></div><button id="c" hidden>Copiar para planilha</button>
 <script>
 const $=i=>document.getElementById(i);if(location.hash=="#ver")$("f").style.display="none";
-function lista(){$("r").replaceChildren(...ordem().map(([nome,n],i)=>{const l=el("div"),b=el("button","Tirar 1");l.className="l";b.setAttribute("aria-label","Tirar 1 venda de "+nome);b.onclick=()=>somar(nome,-1).then(lista);l.append(el("b",i+1+"º"),el("span",nome),el("b",n+(n>1?" vendas":" venda")),b);return l}));if(!$("r").children.length)$("r").append(el("p","Nenhuma venda registrada neste mês."))}
-WA.onInit().then(()=>{$("n").value=WA.player.name;lista();WA.state.onVariableChange("vendas").subscribe(lista);
-$("f").onsubmit=async e=>{e.preventDefault();const b=$("f").querySelector("button"),nome=$("n").value.trim();if(!nome)return;b.disabled=true;
-try{await somar(nome,1);await WA.event.broadcast("venda",nome+" fechou no "+$("m").value);lista();$("s").textContent="Venda registrada."}catch(x){$("s").textContent="Não foi possível registrar. Tente de novo."}setTimeout(()=>b.disabled=false,2000)}});
+function mostra(){const vs=doMes();$("r").replaceChildren(...ordem().map(([nome,n],i)=>{const l=el("div");l.className="l";l.append(el("b",i+1+"º"),el("span",nome),el("b",n+(n>1?" vendas":" venda")));return l}));if(!vs.length)$("r").append(el("p","Nenhuma venda cadastrada neste mês."));
+$("t").textContent=vs.length?"Total: "+dinheiro(vs.reduce((a,v)=>a+v.r,0)):"";$("c").hidden=!vs.length;
+$("q").replaceChildren(...vs.map(v=>{const l=el("div"),s=el("span",v.l),b=el("button","Apagar");l.className="l";s.append(el("small",v.c+", "+v.m),el("small",v.n+", "+new Date(v.d).toLocaleDateString("pt-BR")));let certeza=0;b.onclick=()=>{if(!certeza){certeza=1;b.textContent="Confirmar";setTimeout(()=>{certeza=0;b.textContent="Apagar"},4000)}else apagar(v.d)};b.setAttribute("aria-label","Apagar a venda de "+v.l);l.append(s,el("b",dinheiro(v.r)),b);return l}))}
+$("c").onclick=async()=>{const limpa=t=>String(t).replace(/[\t\n\r]/g," ").replace(/^([=+\-@])/,"'$1");const t=[["Data","Quem fechou","Cliente","Loja","Plataforma","Valor"],...doMes().map(v=>[new Date(v.d).toLocaleDateString("pt-BR"),v.n,v.c,v.l,v.m,v.r.toFixed(2).replace(".",",")])].map(l=>l.map(limpa).join("\t")).join("\n");
+let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch{const a=el("textarea",t);document.body.append(a);a.select();ok=document.execCommand("copy");a.remove()}$("c").textContent=ok?"Copiado. Cole na planilha.":"Não foi possível copiar";setTimeout(()=>$("c").textContent="Copiar para planilha",3000)};
+WA.onInit().then(()=>{$("n").value=WA.player.name;mostra();WA.state.onVariableChange("negocios").subscribe(mostra);
+$("v").oninput=()=>$("v").setCustomValidity("");
+$("f").onsubmit=async e=>{e.preventDefault();const b=$("f").querySelector("button"),[n,c,l]=["n","cl","lo"].map(i=>$(i).value.trim()),r=valor($("v").value);if(!n||!c||!l){$("s").textContent="Preencha quem fechou, o cliente e a loja.";return}if(!(r>0)){$("v").setCustomValidity("Escreva um valor, como 1.800,00");$("v").reportValidity();return}b.disabled=true;
+try{await registrar({d:Date.now(),n,c,l,m:$("m").value,r});await WA.event.broadcast("venda",n+" fechou no "+$("m").value);for(const i of["cl","lo","v"])$(i).value="";mostra();$("s").textContent="Venda cadastrada."}catch(x){$("s").textContent="Não foi possível cadastrar. Tente de novo."}setTimeout(()=>b.disabled=false,2000)}});
 </script></body></html>

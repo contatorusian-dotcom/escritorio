@@ -18,12 +18,15 @@ function acao(area, message, callback) {
   WA.room.area.onEnter(area).subscribe(() => { tiraConvite(); msg?.remove(); msg = WA.ui.displayActionMessage({ message, callback }); });
   WA.room.area.onLeave(area).subscribe(({ reason }) => { msg?.remove(); msg = undefined; if (reason !== "initial") fecha(); });
 }
+const dia = (d = new Date()) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+// Iguais às de dados.js
+const SALAS = { "Recepção": [24, 30], "Sala dos sócios": [6.5, 8.5], "Sala de reunião": [18.5, 8.8], "Sala do cliente": [30.5, 8.5], "Estúdio": [41.5, 8.5], "Comercial": [8.5, 18], "Operação": [38.5, 17.5], "Café do Pico": [9, 28.5], "Arena": [41.5, 28.5] };
 let aberta = false;
 const fecha = () => { if (aberta) { aberta = false; WA.ui.modal.closeModal(); } };
 const janela = async (src, title, position = "right") => {
   if (aberta) { fecha(); await new Promise(r => setTimeout(r, 300)); } // troca uma janela pela outra
   aberta = true;
-  WA.ui.modal.openModal({ src: new URL(src, WA.room.mapURL).href, title, allowApi: true, position, allow: "autoplay" }, () => { aberta = false; });
+  WA.ui.modal.openModal({ src: new URL(src, WA.room.mapURL).href, title, allowApi: true, position, allow: "autoplay; clipboard-write" }, () => { aberta = false; });
 };
 
 async function festa(texto) {
@@ -35,6 +38,33 @@ async function festa(texto) {
 }
 
 WA.onInit().then(() => {
+  // Um boneco por pessoa: quando ela abre de novo, a aba antiga sai da sala
+  const eu = { u: WA.player.uuid || WA.player.id, t: Date.now(), n: Math.random() };
+  let saindo = false;
+  WA.event.on("entrei").subscribe(({ data: d }) => {
+    if (saindo || !eu.u || d?.u !== eu.u || d.n === eu.n || d.t < eu.t || (d.t === eu.t && d.n < eu.n)) return;
+    saindo = true;
+    WA.nav.goToPage(new URL("saiu.html", WA.room.mapURL).href + "#" + encodeURIComponent(WA.room.id));
+  });
+  WA.event.broadcast("entrei", eu);
+
+  // Volta para onde parou na última vez
+  let ultima = WA.player.state.lugar;
+  const voltar = ultima && Number.isFinite(ultima.x) && Number.isFinite(ultima.y) ? WA.player.teleport(ultima.x, ultima.y) : Promise.resolve();
+  voltar.catch(() => {}).then(() => setInterval(async () => {
+    if (saindo) return;
+    const { x, y } = await WA.player.getPosition();
+    if (ultima && ultima.x === x && ultima.y === y) return;
+    ultima = { x, y };
+    WA.player.state.saveVariable("lugar", ultima, { persist: true, scope: "room" });
+  }, 1000));
+
+  // O contorno do boneco mostra o status do dia escolhido em "Hoje"
+  const CORES = { livre: [198, 244, 50], call: [255, 107, 94], foco: [111, 195, 255], pausa: [255, 184, 77] };
+  const contorno = () => { const s = WA.player.state.status, c = s?.d === dia() && CORES[s.e]; c ? WA.player.setOutlineColor(...c) : WA.player.removeOutlineColor(); };
+  contorno();
+  WA.player.state.onVariableChange("status").subscribe(contorno);
+
   const sino = som("sino.wav"), chamada = som("chamada.wav"), cafe = som("cafe.wav");
 
   acao("sino", "Aperte ESPAÇO para tocar o sino de vendas", () => {
@@ -58,7 +88,7 @@ WA.onInit().then(() => {
   acao("cafe", "Aperte ESPAÇO para tomar um café", () => {
     cafe.play({ volume: 0.4 });
     WA.player.setOutlineColor(198, 244, 50);
-    setTimeout(() => WA.player.removeOutlineColor(), 60000);
+    setTimeout(contorno, 60000);
   });
 
   // Ilhas da operação: abrem o painel do vendedor em outra aba
@@ -116,11 +146,36 @@ WA.onInit().then(() => {
     setTimeout(() => { if (avisoAberto === m) tiraConvite(); }, 25000);
   });
 
+  // Agenda: avisa 5 minutos antes e na hora
+  const avisados = new Set();
+  const agenda = () => {
+    const agora = new Date(), util = agora.getDay() % 6 > 0;
+    for (const a of Array.isArray(WA.state.agenda) ? WA.state.agenda : []) {
+      if (a.u ? !util || a.d > dia() : a.d !== dia()) continue;
+      const falta = (new Date(dia() + "T" + a.h) - agora) / 60000, fase = falta > 0 && falta <= 5 ? "antes" : falta <= 0 && falta > -2 ? "hora" : "", k = a.i + dia() + fase;
+      if (!fase || avisados.has(k)) continue;
+      avisados.add(k);
+      chamada.play({ volume: 0.5 });
+      tiraConvite();
+      const [x, y] = SALAS[a.s] || SALAS.Arena, m = avisoAberto = WA.ui.displayActionMessage({
+        message: `${a.t} ${fase === "hora" ? "começa agora" : "começa em " + Math.ceil(falta) + " min"}: ${a.s}. Aperte ESPAÇO para ir`,
+        callback: () => WA.player.teleport(x * 32, y * 32)
+      });
+      setTimeout(() => { if (avisoAberto === m) tiraConvite(); }, 25000);
+    }
+  };
+  agenda();
+  setInterval(agenda, 15000);
+  WA.state.onVariableChange("agenda").subscribe(agenda);
+
+  WA.ui.actionBar.addButton({ id: "hoje", label: "Hoje", toolTip: "Status, foco, agenda e links do time", callback: () => janela("hoje.html", "Hoje") });
   WA.ui.actionBar.addButton({ id: "ir", label: "Ir para", toolTip: "Mudar de sala na hora", bgColor: "#C6F432", textColor: "#101114", callback: () => janela("ir.html", "Ir para") });
 
   WA.room.area.onEnter("recepcao").subscribe(() => {
     if (WA.player.state.visitou) return;
     WA.player.state.saveVariable("visitou", true, { persist: true, scope: "room" });
     festa("Boas-vindas, " + WA.player.name);
+    const dica = WA.ui.displayActionMessage({ message: "Para andar até um lugar, clique nele com o botão direito (no trackpad, dois dedos). No celular, toque no lugar", callback: () => {} });
+    setTimeout(() => dica.remove(), 15000);
   });
 }).catch(e => console.error("Escritório Hype:", e));

@@ -1,10 +1,14 @@
 // Dados divididos com todo o escritório. O ranking recomeça a cada mês.
-const mes = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"); };
-const vendas = () => { const v = WA.state.vendas; return v && v.mes === mes() && v.p ? v : { mes: mes(), p: {} }; };
-const ordem = () => Object.entries(vendas().p).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
-async function somar(nome, n) {
-  const v = vendas(), p = { ...v.p }; p[nome] = Math.max(0, (p[nome] || 0) + n); if (!p[nome]) delete p[nome];
-  await WA.state.saveVariable("vendas", { mes: v.mes, p });
-  await WA.state.saveVariable("clientes", Math.max(0, (Number(WA.state.clientes) || 0) + n)); // cada venda é um cliente novo
-}
+const dia = (d = new Date()) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+const lista = nome => Array.isArray(WA.state[nome]) ? WA.state[nome] : [];
+const negocios = () => lista("negocios"); // cada venda: quem fechou, plataforma, cliente, loja, valor
+const doMes = () => negocios().filter(v => dia(new Date(v.d)).slice(0, 7) === dia().slice(0, 7));
+const ordem = () => { const p = new Map(); for (const v of doMes()) p.set(v.n, (p.get(v.n) || 0) + 1); return [...p].sort((a, b) => b[1] - a[1]); };
+const somaClientes = n => WA.state.saveVariable("clientes", Math.max(0, (Number(WA.state.clientes) || 0) + n)); // cada venda é um cliente novo
+async function registrar(v) { await WA.state.saveVariable("negocios", [v, ...negocios()].slice(0, 500)); await somaClientes(1); }
+async function apagar(d) { if (!negocios().some(v => v.d === d)) return; await WA.state.saveVariable("negocios", negocios().filter(v => v.d !== d)); await somaClientes(-1); }
+const dinheiro = v => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+// Aceita 1800, 1.800, 1800,50, 1.800,50 e R$ 1.800,00
+const valor = t => { t = t.replace(/[^\d.,]/g, ""); t = t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : /^\d{1,3}(\.\d{3})+$/.test(t) ? t.replace(/\./g, "") : t; const n = Number(t); return t && n > 0 ? Math.round(n * 100) / 100 : NaN; };
 const el = (t, txt) => { const e = document.createElement(t); if (txt !== undefined) e.textContent = txt; return e; };
+const SALAS = [["Recepção",24,30],["Sala dos sócios",6.5,8.5],["Sala de reunião",18.5,8.8],["Sala do cliente",30.5,8.5],["Estúdio",41.5,8.5],["Comercial",8.5,18],["Operação",38.5,17.5],["Café do Pico",9,28.5],["Arena",41.5,28.5]];
