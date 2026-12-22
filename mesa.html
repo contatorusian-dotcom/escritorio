@@ -1,0 +1,15 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="estilo.css"><script src="https://play.workadventu.re/iframe_api.js"></script>
+<title>Mesa</title><style>.c{display:flex;gap:10px}.c input{appearance:none;width:42px;height:42px;padding:0;border-radius:8px;border:2px solid #5B5F66;background:var(--k);cursor:pointer}.c input:checked{outline:3px solid #F2F3F0;outline-offset:2px}#x{width:100%;margin-top:10px}</style></head>
+<body><h1 id="h">Sua mesa</h1><p id="p">Coloque seu nome para todo mundo saber que esta mesa é sua.</p><form id="f">
+<label for="n">Nome</label><input id="n" maxlength="14" required><label for="g">Função</label><input id="g" maxlength="16" placeholder="Closer, SDR, Gestor">
+<label id="lc">Cor da placa</label><div class="c" role="radiogroup" aria-labelledby="lc" id="c"></div>
+<label for="i">Item da mesa</label><select id="i"><option value="">Nenhum</option><option>🚀</option><option>🏆</option><option>☕</option><option>🎧</option><option>📈</option><option>🌵</option><option>⚽</option><option>🎮</option></select>
+<label for="r">Recado</label><input id="r" maxlength="60" placeholder="Em call até as 15h"><button class="p">Salvar minha mesa</button></form><button id="x" hidden>Liberar esta mesa</button><p id="s" role="status" style="margin-top:12px"></p><script>
+const $=i=>document.getElementById(i),id=location.hash.slice(1),cores=[["#C6F432","Lima"],["#F2F3F0","Gelo"],["#6fc3ff","Azul"],["#ffb84d","Laranja"],["#ff8fb8","Rosa"]];
+for(const[k,n]of cores){const e=document.createElement("input");e.type="radio";e.name="k";e.value=k;e.style.setProperty("--k",k);e.setAttribute("aria-label",n);$("c").append(e)}
+const todas=()=>WA.state.mesas||{},gravar=(m,t)=>WA.state.saveVariable("mesas",m).then(()=>{$("s").textContent=t},()=>{$("s").textContent="Não foi possível salvar. Tente de novo.";throw 0});
+WA.onInit().then(()=>{const m=todas()[id],minha=m&&WA.player.state.mesa===id;if(m){$("h").textContent=minha?"Sua mesa":"Mesa de "+m.n;$("p").textContent=m.r?"Recado: "+m.r:minha?"Mude o que quiser e salve.":"Esta mesa já tem dono. Só mude se vocês combinaram.";$("x").hidden=false}
+$("n").value=m?m.n:WA.player.name.slice(0,14);$("g").value=m?.g||"";$("i").value=m?.i||"";$("r").value=m?.r||"";(document.querySelector(`[value="${m?.k||"#C6F432"}"]`)||document.querySelector("[name=k]")).checked=true;
+$("f").onsubmit=async e=>{e.preventDefault();const n=$("n").value.trim();if(!n)return;const t={...todas()},a=WA.player.state.mesa;if(!m&&a&&a!==id)delete t[a];t[id]={n,g:$("g").value.trim(),i:$("i").value,r:$("r").value.trim(),k:document.querySelector("[name=k]:checked").value};
+try{await gravar(t,"Mesa salva. Todo mundo já vê seu nome.");if(!m||minha)await WA.player.state.saveVariable("mesa",id,{persist:true,scope:"room"})}catch{}};
+$("x").onclick=async()=>{const t={...todas()};delete t[id];try{await gravar(t,"Mesa liberada.");if(minha)await WA.player.state.saveVariable("mesa","",{persist:true,scope:"room"})}catch{}}});</script></body></html>

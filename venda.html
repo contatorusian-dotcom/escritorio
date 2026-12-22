@@ -1,0 +1,11 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sino de vendas</title><link rel="stylesheet" href="estilo.css"><script src="https://play.workadventu.re/iframe_api.js"></script><script src="dados.js"></script></head><body><form id="f"><h1>Sino de vendas</h1><p>O sino tocou para todo mundo. Registre a venda para subir o ranking e a meta.</p><label for="n">Quem fechou</label><input id="n" maxlength="30" required>
+<label for="m">Plataforma</label><select id="m"><option>Mercado Livre</option><option>Shopee</option><option>Amazon</option><option>TikTok Shop</option></select>
+<button class="p">Registrar venda</button><p id="s" role="status" style="margin-top:12px"></p></form>
+<h2>Ranking do mês</h2><div id="r"></div>
+<script>
+const $=i=>document.getElementById(i);if(location.hash=="#ver")$("f").style.display="none";
+function lista(){$("r").replaceChildren(...ordem().map(([nome,n],i)=>{const l=el("div"),b=el("button","Tirar 1");l.className="l";b.setAttribute("aria-label","Tirar 1 venda de "+nome);b.onclick=()=>somar(nome,-1).then(lista);l.append(el("b",i+1+"º"),el("span",nome),el("b",n+(n>1?" vendas":" venda")),b);return l}));if(!$("r").children.length)$("r").append(el("p","Nenhuma venda registrada neste mês."))}
+WA.onInit().then(()=>{$("n").value=WA.player.name;lista();WA.state.onVariableChange("vendas").subscribe(lista);
+$("f").onsubmit=async e=>{e.preventDefault();const b=$("f").querySelector("button"),nome=$("n").value.trim();if(!nome)return;b.disabled=true;
+try{await somar(nome,1);await WA.event.broadcast("venda",nome+" fechou no "+$("m").value);lista();$("s").textContent="Venda registrada."}catch(x){$("s").textContent="Não foi possível registrar. Tente de novo."}setTimeout(()=>b.disabled=false,2000)}});
+</script></body></html>

@@ -1,0 +1,15 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rumo ao Topo</title><link rel="stylesheet" href="estilo.css"><script src="https://play.workadventu.re/iframe_api.js"></script><script src="dados.js"></script></head><style>body{padding:16px;text-align:center}canvas{height:calc(100vh - 110px);aspect-ratio:3/4;max-width:100%;background:#1C1E22;border-radius:10px;touch-action:none}h1{margin:0 48px 6px}p{margin:0 0 8px}</style>
+<body><h1>Rumo ao Topo</h1><p id="i">Setas para os lados. Suba o máximo que puder.</p><canvas id="c" width="360" height="480" tabindex="0" aria-label="Jogo Rumo ao Topo"></canvas><script>
+const c=document.getElementById("c"),x=c.getContext("2d"),k={};let e,ps,alt,fim=true,ini=true,ant=0,rec=null;
+const novo=()=>{e={x:180,y:400,v:-9.5};alt=0;fim=ini=false;ps=[{x:130,y:450,w:100}];for(let i=1;i<9;i++)ps.push({x:Math.random()*290,y:450-i*58,w:70})};
+const tecla=(ev,v)=>{if(["ArrowLeft","ArrowRight","a","d"," "].includes(ev.key)){k[ev.key]=v;ev.preventDefault();if(v&&fim&&ev.key==" ")novo()}};addEventListener("keydown",v=>tecla(v,1));addEventListener("keyup",v=>tecla(v,0));
+c.onpointerdown=v=>{c.focus();if(fim)novo();else k[v.offsetX<c.clientWidth/2?"a":"d"]=1};addEventListener("pointerup",()=>k.a=k.d=0);
+const lam=(a,b,h,q)=>{const u=h/98;x.fillStyle=q;x.beginPath();[[0,0],[50,98],[32,98],[0,35],[-32,98],[-50,98]].forEach(([i,j])=>x.lineTo(a+i*u,b+j*u));x.fill()};
+function acaba(){fim=true;const p=Math.floor(alt/10);if(window.WA&&WA.player&&pronto&&p>(rec?.p||0)){rec={n:WA.player.name,p};WA.state.saveVariable("recorde",rec).catch(()=>{})}}
+function passo(){e.x+=((k.ArrowRight||k.d?1:0)-(k.ArrowLeft||k.a?1:0))*5;e.x=(e.x+360)%360;e.v+=.32;e.y+=e.v;if(e.v>0)for(const p of ps)if(e.y>=p.y&&e.y-e.v<=p.y+2&&e.x>p.x-10&&e.x<p.x+p.w+10){e.y=p.y;e.v=-9.5}
+if(e.y<210){const d=210-e.y;e.y=210;alt+=d;for(const p of ps){p.y+=d;if(p.y>490){p.y-=522;p.w=Math.max(38,70-alt/260);p.x=Math.random()*(360-p.w)}}}if(e.y>510)acaba()}
+let ac=0;function q(t){ac+=Math.min(50,t-ant);ant=t;while(ac>16){ac-=16;if(!fim)passo()}x.clearRect(0,0,360,480);if(e){for(const p of ps){x.fillStyle="#5B5F66";x.fillRect(p.x,p.y,p.w,9);x.fillStyle="#F2F3F0";x.fillRect(p.x,p.y,p.w,2)}lam(e.x,e.y-30,30,"#C6F432")}
+x.textAlign="left";x.fillStyle="#F2F3F0";x.font="600 16px Geist,sans-serif";x.fillText("Altura "+Math.floor((alt||0)/10),12,24);x.textAlign="right";x.fillText(rec?"Recorde "+rec.p+" ("+String(rec.n).slice(0,14)+")":"Sem recorde",348,24);
+if(fim){x.textAlign="center";x.fillStyle="#101114e0";x.fillRect(0,190,360,90);x.fillStyle="#F2F3F0";x.font="600 18px Geist,sans-serif";x.fillText(ini?"Clique ou aperte espaço para jogar":"Fim! Altura "+Math.floor(alt/10)+". Espaço para repetir",180,241)}requestAnimationFrame(q)}requestAnimationFrame(q);c.focus();
+let pronto=false;WA.onInit().then(()=>{pronto=true;const l=()=>{if(WA.state.recorde)rec=WA.state.recorde};l();WA.state.onVariableChange("recorde").subscribe(l)});
+</script></body></html>

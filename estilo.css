@@ -1,0 +1,9 @@
+@import url("https://fonts.googleapis.com/css2?family=Michroma&family=Geist:wght@400;600&display=swap");
+*{box-sizing:border-box}body{margin:0;padding:28px 24px;background:#101114;color:#F2F3F0;font:16px/1.45 Geist,system-ui,sans-serif}
+h1{font:400 18px/1.4 Michroma,sans-serif;text-transform:uppercase;margin:0 48px 20px 0}h2{font-size:17px;margin:28px 0 10px}
+p{color:#c4c8cd;margin:0 0 14px}label{display:block;font-weight:600;margin:14px 0 6px}
+input,select,textarea{width:100%;font:inherit;color:#F2F3F0;background:#1C1E22;border:1px solid #5B5F66;border-radius:8px;padding:11px}
+button{font:600 16px Geist,system-ui,sans-serif;border:1px solid #5B5F66;border-radius:8px;background:#1C1E22;color:#F2F3F0;padding:11px 16px;cursor:pointer}
+button.p{background:#C6F432;color:#101114;border-color:#C6F432;width:100%;margin-top:18px}button:hover{border-color:#C6F432}button:disabled{opacity:.5}
+:focus-visible{outline:2px solid #C6F432;outline-offset:2px}
+.l{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid #2b2e34}.l span{flex:1;overflow-wrap:anywhere}.l button{padding:5px 11px}
