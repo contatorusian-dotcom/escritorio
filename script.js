@@ -190,6 +190,31 @@ WA.onInit().then(() => {
     setTimeout(() => { if (avisoAberto === m) tiraConvite(); }, 25000);
   });
 
+  // Vigia da conversa: às vezes a plataforma não junta quem entrou há pouco e ficou parado, e ninguém se ouve.
+  // Se há alguém ao lado fora da conversa, um passo de 1 ponto faz o servidor juntar os dois
+  const conversa = new Set();
+  const encontro = WA.player.proximityMeeting;
+  encontro.onJoin().subscribe(l => { conversa.clear(); for (const p of l) conversa.add(p.playerId); });
+  encontro.onParticipantJoin().subscribe(p => conversa.add(p.playerId));
+  encontro.onParticipantLeave().subscribe(p => conversa.delete(p.playerId));
+  encontro.onLeave().subscribe(() => conversa.clear());
+  WA.players.configureTracking({ players: true, movement: true }).then(() => {
+    let onde, faltando = "", vezes = 0, passo = 1;
+    setInterval(async () => {
+      if (saindo) return;
+      const p = await WA.player.getPosition(), parado = onde && onde.x === p.x && onde.y === p.y;
+      onde = p;
+      const fora = [...WA.players.list()].filter(o => o.position && Math.hypot(o.position.x - p.x, o.position.y - p.y) < 60 && !conversa.has(o.playerId)).map(o => o.playerId).sort().join();
+      if (fora !== faltando) { faltando = fora; vezes = 0; return; }
+      if (!fora || !parado) return;
+      vezes++;
+      if (vezes > 12 || vezes > 3 && vezes % 4) return; // três tentativas seguidas e depois mais espaçadas
+      passo = -passo;
+      onde = { x: p.x + passo, y: p.y };
+      WA.player.teleport(onde.x, onde.y).catch(() => {});
+    }, 1000);
+  });
+
   // Chamar alguém: toca no navegador da pessoa até ela atender, mesmo com o escritório em outra aba
   const meu = String(eu.n);
   let tocando;
