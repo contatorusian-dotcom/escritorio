@@ -37,6 +37,9 @@ async function festa(texto) {
 }
 
 WA.onInit().then(() => {
+  // O link antigo (/_/hype/) é outra sala: leva para o escritório oficial, senão a pessoa fica separada do time
+  if (WA.room.id.includes("/_/hype/")) { WA.nav.goToPage("https://play.workadventu.re/@/hypesales/hypesales/escritorio"); return; }
+
   // No espaço próprio (link com /@/) só entra quem fez login: a conta guarda nome, boneco, mesa e lugar
   if (WA.room.id.includes("/@/") && !WA.player.isLogged) { WA.nav.goToLogin(); return; }
 
