@@ -2,7 +2,7 @@
 const som = f => WA.sound.loadSound(f);
 let avisoAberto; // convite da Arena; some ao chegar em outro objeto, para o ESPAÇO valer para ele
 const tiraConvite = () => { avisoAberto?.remove(); avisoAberto = undefined; };
-const MESAS = [["s1",2,5],["s2",5,5],["s3",8,5],["e1",43,6],["e2",45,6],["c1",2,15],["c2",4,15],["c3",6,15],["c4",10,15],["c5",12,15],["c6",14,15],["c7",2,19],["c8",4,19],["c9",6,19],["c10",10,19],["c11",12,19],["c12",14,19],["o1",31,15],["o2",33,15],["o3",35,15],["o4",40,15],["o5",42,15],["o6",44,15],["o7",31,19],["o8",33,19],["o9",35,19],["o10",40,19],["o11",42,19],["o12",44,19]];
+const MESAS = [["s1",26,5],["s2",30,5],["s3",34,5],["e1",12,7],["c1",2,15],["c2",6,15],["c3",10,15],["c4",14,15],["c5",2,20],["c6",6,20],["c7",10,20],["c8",14,20],["c9",2,25],["c10",6,25],["c11",10,25],["c12",14,25],["o1",31,15],["o2",35,15],["o3",39,15],["o4",43,15],["o5",31,20],["o6",35,20],["o7",39,20],["o8",43,20],["o9",31,25],["o10",35,25],["o11",39,25],["o12",43,25]];
 
 // Iguais às de metas.js
 const METAS = [
@@ -20,7 +20,7 @@ function acao(area, message, callback) {
 }
 const dia = (d = new Date()) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 // Iguais às de dados.js
-const SALAS = { "Recepção": [24, 30], "Sala dos sócios": [6.5, 8.5], "Sala de reunião": [18.5, 8.8], "Sala do cliente": [30.5, 8.5], "Estúdio": [41.5, 8.5], "Comercial": [8.5, 18], "Operação": [38.5, 17.5], "Café do Pico": [9, 28.5], "Arena": [41.5, 28.5] };
+const SALAS = { "Recepção": [24, 36], "Sala dos sócios": [31.5, 9], "Sala de reunião": [21, 8.7], "Sala do cliente": [42.5, 8.5], "Estúdio": [8, 7.5], "Comercial": [9.5, 18.8], "Operação": [38.5, 18.8], "Café do Pico": [8, 34.5], "Arena": [41.5, 34.3] };
 let aberta = false;
 const fecha = () => { if (aberta) { aberta = false; WA.ui.modal.closeModal(); } };
 const janela = async (src, title, position = "right") => {
@@ -49,14 +49,14 @@ WA.onInit().then(() => {
   WA.event.broadcast("entrei", eu);
 
   // Volta para onde parou na última vez
-  let ultima = WA.player.state.lugar;
+  let ultima = WA.player.state.lugar2; // mudar o nome quando a planta mudar
   const voltar = ultima && Number.isFinite(ultima.x) && Number.isFinite(ultima.y) ? WA.player.teleport(ultima.x, ultima.y) : Promise.resolve();
   voltar.catch(() => {}).then(() => setInterval(async () => {
     if (saindo) return;
     const { x, y } = await WA.player.getPosition();
     if (ultima && ultima.x === x && ultima.y === y) return;
     ultima = { x, y };
-    WA.player.state.saveVariable("lugar", ultima, { persist: true, scope: "room" });
+    WA.player.state.saveVariable("lugar2", ultima, { persist: true, scope: "room" });
   }, 1000));
 
   // O contorno do boneco mostra o status do dia escolhido em "Hoje"
@@ -115,20 +115,20 @@ WA.onInit().then(() => {
   }
   // As placas de cada fileira só são carregadas quando alguém ocupa uma mesa dela
   const fileiras = {}, criadas = new Set();
-  for (const [id, x, y] of MESAS) (fileiras[id[0] + y + (x > 38 || (x > 8 && x < 20 && id[0] === "c") ? "b" : "a")] ||= []).push([id, x, y]);
+  for (const [id, x, y] of MESAS) (fileiras[id[0] + y] ||= []).push([id, x, y]);
   const placas = () => {
     const t = WA.state.mesas || {};
     for (const [k, l] of Object.entries(fileiras)) if (!criadas.has(k) && l.some(([id]) => t[id])) {
       criadas.add(k);
-      const [, x, y] = l[0], fim = l.at(-1)[1] + 2;
-      WA.room.website.create({ name: "placas-" + k, url: "placas.html#" + l.map(m => m[0]).join(), position: { x: x * 32, y: (y + 1) * 32 + 28, width: (fim - x) * 32, height: 14 }, visible: true, allowApi: true, origin: "map", scale: 1 });
+      const [, x, y] = l[0], fim = l.at(-1)[1] + 3;
+      WA.room.website.create({ name: "placas-" + k, url: "placas.html#" + l.map(m => m[0]).join(), position: { x: x * 32, y: y * 32 + 17, width: (fim - x) * 32, height: 14 }, visible: true, allowApi: true, origin: "map", scale: 1 });
     }
   };
   placas();
   WA.state.onVariableChange("mesas").subscribe(placas);
   WA.ui.actionBar.addButton({ id: "mesa", label: "Minha mesa", toolTip: "Ir para a sua mesa", callback: () => {
     const m = MESAS.find(m => m[0] === WA.player.state.mesa);
-    if (m) WA.player.teleport((m[1] + 1) * 32, (m[2] + 1.6) * 32);
+    if (m) WA.player.teleport((m[1] + 1.5) * 32, (m[2] + 1.5) * 32);
     else { const a = WA.ui.displayActionMessage({ message: "Você ainda não tem mesa. Pare em uma cadeira livre e aperte ESPAÇO", callback: () => {} }); setTimeout(() => a.remove(), 6000); }
   } });
 
@@ -141,7 +141,7 @@ WA.onInit().then(() => {
     if (Date.now() - (WA.player.state.chamou || 0) < 5000) return; // quem chamou já foi para a Arena
     const m = avisoAberto = WA.ui.displayActionMessage({
       message: `${String(data).slice(0, 40)} chamou todos para a Arena. Aperte ESPAÇO para ir`,
-      callback: () => WA.player.teleport(41.5 * 32, 28.5 * 32)
+      callback: () => WA.player.teleport(SALAS.Arena[0] * 32, SALAS.Arena[1] * 32)
     });
     setTimeout(() => { if (avisoAberto === m) tiraConvite(); }, 25000);
   });

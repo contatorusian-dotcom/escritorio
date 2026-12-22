@@ -11,4 +11,4 @@ const dinheiro = v => v.toLocaleString("pt-BR", { style: "currency", currency: "
 // Aceita 1800, 1.800, 1800,50, 1.800,50 e R$ 1.800,00
 const valor = t => { t = t.replace(/[^\d.,]/g, ""); t = t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : /^\d{1,3}(\.\d{3})+$/.test(t) ? t.replace(/\./g, "") : t; const n = Number(t); return t && n > 0 ? Math.round(n * 100) / 100 : NaN; };
 const el = (t, txt) => { const e = document.createElement(t); if (txt !== undefined) e.textContent = txt; return e; };
-const SALAS = [["Recepção",24,30],["Sala dos sócios",6.5,8.5],["Sala de reunião",18.5,8.8],["Sala do cliente",30.5,8.5],["Estúdio",41.5,8.5],["Comercial",8.5,18],["Operação",38.5,17.5],["Café do Pico",9,28.5],["Arena",41.5,28.5]];
+const SALAS = [["Recepção",24,36],["Sala dos sócios",31.5,9],["Sala de reunião",21,8.7],["Sala do cliente",42.5,8.5],["Estúdio",8,7.5],["Comercial",9.5,18.8],["Operação",38.5,18.8],["Café do Pico",8,34.5],["Arena",41.5,34.3]];
