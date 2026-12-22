@@ -1,6 +1,7 @@
 /* Escritório Hype Sales: objetos que funcionam dentro do WorkAdventure */
 const som = f => WA.sound.loadSound(f);
-let avisoAberto;
+let avisoAberto; // convite da Arena; some ao chegar em outro objeto, para o ESPAÇO valer para ele
+const tiraConvite = () => { avisoAberto?.remove(); avisoAberto = undefined; };
 const MESAS = [["s1",2,5],["s2",5,5],["s3",8,5],["e1",43,6],["e2",45,6],["c1",2,15],["c2",4,15],["c3",6,15],["c4",10,15],["c5",12,15],["c6",14,15],["c7",2,19],["c8",4,19],["c9",6,19],["c10",10,19],["c11",12,19],["c12",14,19],["o1",31,15],["o2",33,15],["o3",35,15],["o4",40,15],["o5",42,15],["o6",44,15],["o7",31,19],["o8",33,19],["o9",35,19],["o10",40,19],["o11",42,19],["o12",44,19]];
 
 // Iguais às de metas.js
@@ -14,7 +15,7 @@ const metaAtual = () => { const d = new Date(), m = d.getFullYear() + "-" + Stri
 
 function acao(area, message, callback) {
   let msg;
-  WA.room.area.onEnter(area).subscribe(() => { msg?.remove(); msg = WA.ui.displayActionMessage({ message, callback }); });
+  WA.room.area.onEnter(area).subscribe(() => { tiraConvite(); msg?.remove(); msg = WA.ui.displayActionMessage({ message, callback }); });
   WA.room.area.onLeave(area).subscribe(({ reason }) => { msg?.remove(); msg = undefined; if (reason !== "initial") fecha(); });
 }
 let aberta = false;
@@ -73,6 +74,7 @@ WA.onInit().then(() => {
     let msg;
     WA.room.area.onEnter("mesa-" + id).subscribe(() => {
       const m = (WA.state.mesas || {})[id];
+      tiraConvite();
       msg?.remove();
       msg = WA.ui.displayActionMessage({
         message: m ? `Mesa de ${m.n}${m.g ? ", " + m.g : ""}${m.r ? ": " + m.r : ""}. ESPAÇO para abrir` : "Mesa livre. Aperte ESPAÇO para colocar seu nome",
@@ -105,12 +107,13 @@ WA.onInit().then(() => {
   WA.event.on("venda").subscribe(({ data }) => { chamada.play({ volume: 0.5 }); festa(String(data).slice(0, 80)); });
   WA.event.on("reuniao").subscribe(({ data }) => {
     chamada.play({ volume: 0.5 });
-    avisoAberto?.remove();
+    tiraConvite();
+    if (Date.now() - (WA.player.state.chamou || 0) < 5000) return; // quem chamou já foi para a Arena
     const m = avisoAberto = WA.ui.displayActionMessage({
       message: `${String(data).slice(0, 40)} chamou todos para a Arena. Aperte ESPAÇO para ir`,
       callback: () => WA.player.teleport(41.5 * 32, 28.5 * 32)
     });
-    setTimeout(() => m.remove(), 25000);
+    setTimeout(() => { if (avisoAberto === m) tiraConvite(); }, 25000);
   });
 
   WA.ui.actionBar.addButton({ id: "ir", label: "Ir para", toolTip: "Mudar de sala na hora", bgColor: "#C6F432", textColor: "#101114", callback: () => janela("ir.html", "Ir para") });
