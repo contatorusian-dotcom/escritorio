@@ -1,0 +1,51 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Cliques no escritório</title><script src="https://play.workadventu.re/iframe_api.js"></script><script src="planta.js"></script><script src="moveis.js"></script>
+<style>:root{color-scheme:dark}html,body{margin:0;background:transparent;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}
+#m{position:absolute;min-width:128px;background:#101114;border:1px solid #3b414d;border-radius:6px;padding:4px;box-shadow:0 4px 14px #000a;font:600 11px/1.2 Geist,system-ui,sans-serif;color:#F2F3F0}
+#m p{margin:3px 7px 5px;color:#aab0bb;font-weight:500}#m button{display:block;width:100%;text-align:left;font:inherit;color:inherit;background:none;border:0;border-radius:4px;padding:6px 7px;cursor:pointer}#m button:hover,#m button:focus{background:#262b35;outline:0}#m .x{color:#ff8f86}
+#g{position:absolute;pointer-events:none;image-rendering:pixelated}#a{position:absolute;width:26px;height:12px;margin:-6px 0 0 -13px;border:2px solid #C6F432;border-radius:50%;pointer-events:none;animation:p .7s forwards}@keyframes p{from{transform:scale(.4)}to{transform:scale(1.2);opacity:0}}
+@media(prefers-reduced-motion:reduce){#a{animation-duration:.01s}}</style></head><body><script>
+const T=32,b=document.body;b.style.width=LARG*T+"px";b.style.height=ALT*T+"px";
+const folha=new Image();folha.src="blocos-hype.png";
+let menu,fant,pondo=null,gente=[],fora=0,rato=[0,0];
+const devolve=()=>{try{window.parent.focus()}catch{}}; // o teclado volta para o boneco
+const fecha=()=>{menu?.remove();menu=null};
+const quadro=e=>[Math.floor(e.clientX/T),Math.floor(e.clientY/T)];
+function livre(o,x,y){return!fixo(x,y)&&!o.has("s"+x+","+y)}
+// o quadro livre mais perto do clique, alcançável a partir de onde o boneco está
+async function vai(px,py){
+  const p=await WA.player.getPosition(),o=ocupacao(itensAgora()),ini=[Math.floor((p.x)/T),Math.floor((p.y)/T)],vis=new Set([ini.join()]),f=[ini];let m=ini,d=1e9;
+  while(f.length){const[x,y]=f.shift(),q=Math.hypot(x+.5-px/T,y+.5-py/T);if(q<d){d=q;m=[x,y]}for(const[i,j]of[[1,0],[-1,0],[0,1],[0,-1]]){const n=[x+i,y+j],k=n.join();if(!vis.has(k)&&livre(o,...n)){vis.add(k);f.push(n)}}}
+  const x=m[0]*T+16,y=m[1]*T+16,a=document.createElement("div");document.getElementById("a")?.remove();a.id="a";a.style.left=x+"px";a.style.top=y+"px";b.append(a);
+  WA.player.moveTo(x,y,14).catch(()=>{});
+}
+function abre(px,py,titulo,l){fecha();menu=document.createElement("div");menu.id="m";menu.setAttribute("role","menu");if(titulo){const p=document.createElement("p");p.textContent=titulo;menu.append(p)}
+  for(const[t,f,c]of l){const e=document.createElement("button");e.textContent=t;if(c)e.className=c;e.setAttribute("role","menuitem");e.onclick=async()=>{fecha();devolve();try{await f()}catch{abre(px,py,"Não foi possível salvar. Só o dono do escritório muda os móveis.",[["Fechar",()=>{}]])}};menu.append(e)}
+  b.append(menu);menu.style.left=Math.min(px,LARG*T-menu.offsetWidth-4)+"px";menu.style.top=Math.min(py,ALT*T-menu.offsetHeight-4)+"px"}
+function menuMovel(i,px,py){const[id,t,x,y]=i,dono=(WA.state.mesas||{})[id],l=[["Ir até aqui",()=>vai(px,py)]];
+  if(podeEditar()){const op=[["Aumentar",1],["Diminuir",-1]].map(([n,d])=>[n,outroTamanho(t,d)]).filter(o=>o[1]);
+    for(const[n,nt]of op)l.push([n,async()=>{if(!cabe(nt,x,y,id))return abre(px,py,"Não cabe nesse espaço",[["Fechar",()=>{}]]);await trocaMovel(id,[id,nt,x,y])}]);
+    l.push(["Mover",()=>comeca({t,id})]);l.push(["Apagar",()=>dono?abre(px,py,"Mesa de "+dono.n+". Apagar mesmo assim?",[["Apagar",()=>trocaMovel(id),"x"],["Cancelar",()=>{}]]):trocaMovel(id),"x"])}
+  abre(px,py,CATALOGO[t][0],l)}
+function menuChao(px,py){const l=[["Ir até aqui",()=>vai(px,py)]];if(podeEditar())l.push(["Adicionar móvel aqui",()=>WA.event.broadcast?WA.player.state.saveVariable("catalogo",Date.now(),{persist:false,scope:"room"}):0]);abre(px,py,"",l)}
+// colocar ou mover: o móvel segue o mouse, verde se cabe e vermelho se não
+function comeca(p){pondo=p;fant?.remove();fant=null;b.style.cursor=p?"crosshair":"";if(!p){if(WA.player.state.pondo)WA.player.state.saveVariable("pondo",null,{persist:false,scope:"room"});return}
+  if(p.apagar)return;const q=CATALOGO[p.t][1],x0=Math.min(...q.map(c=>c[0])),y0=Math.min(...q.map(c=>c[1])),w=Math.max(...q.map(c=>c[0]))-x0+1,h=Math.max(...q.map(c=>c[1]))-y0+1;
+  fant=document.createElement("canvas");fant.id="g";fant.width=w*T;fant.height=h*T;fant.d=[x0,y0];const g=fant.getContext("2d");for(const k of[2,3])for(const c of q)if(c[k]){const i=c[k]-1;g.drawImage(folha,i%COLUNAS*T,Math.floor(i/COLUNAS)*T,T,T,(c[0]-x0)*T,(c[1]-y0)*T,T,T)}b.append(fant);segue(...rato)}
+function segue(x,y){if(!fant)return;const ok=cabe(pondo.t,x,y,pondo.id);fant.style.left=(x+fant.d[0])*T+"px";fant.style.top=(y+fant.d[1])*T+"px";fant.style.filter=ok?"drop-shadow(0 0 3px #C6F432)":"grayscale(1) brightness(.6) drop-shadow(0 0 3px #ff3b46)";fant.style.opacity=ok?".9":".6"}
+const some=ms=>{if(Date.now()-fora<200)return;fora=Date.now();WA.player.state.saveVariable("camadaFora",{t:Date.now(),ms},{persist:false,scope:"room"})};
+WA.onInit().then(async()=>{
+  try{await WA.players.configureTracking({players:true,movement:true})}catch{}
+  const lePondo=()=>{const p=WA.player.state.pondo;comeca(p&&podeEditar()&&(p.apagar||CATALOGO[p.t])?{...p}:null)};
+  WA.player.state.onVariableChange("pondo").subscribe(v=>{if(v)lePondo()});if(WA.player.state.pondo)lePondo();
+  addEventListener("pointermove",e=>{rato=quadro(e);segue(...rato);
+    // em cima de outra pessoa a camada sai da frente, para o clique abrir o cartão dela
+    if(!pondo&&!menu)for(const p of WA.players.list())if(p.position&&Math.abs(p.position.x-e.clientX)<15&&Math.abs(p.position.y-e.clientY)<22){some(2500);break}});
+  addEventListener("wheel",()=>{if(!menu&&!pondo)some(1200)},{passive:true}); // a roda volta a dar zoom no mapa
+  addEventListener("click",async e=>{if(menu){if(!menu.contains(e.target)){fecha();devolve()}return}if(!pondo)return devolve();
+    const[x,y]=quadro(e),p=pondo;
+    if(p.apagar){const i=movelEm(x,y);comeca(null);if(i)menuMovel(i,e.clientX,e.clientY);return}
+    if(!cabe(p.t,x,y,p.id))return;comeca(null);devolve();try{await trocaMovel(p.id||null,[p.id||"n"+Date.now().toString(36),p.t,x,y])}catch{abre(e.clientX,e.clientY,"Não foi possível salvar. Só o dono do escritório muda os móveis.",[["Fechar",()=>{}]])}});
+  addEventListener("dblclick",e=>{if(pondo||menu?.contains(e.target))return;const i=movelEm(...quadro(e));i&&podeEditar()?menuMovel(i,e.clientX,e.clientY):(fecha(),vai(e.clientX,e.clientY),devolve())});
+  addEventListener("contextmenu",e=>{e.preventDefault();if(pondo){comeca(null);return devolve()}const i=movelEm(...quadro(e));i&&podeEditar()?menuMovel(i,e.clientX,e.clientY):podeEditar()?menuChao(e.clientX,e.clientY):(vai(e.clientX,e.clientY),devolve())});
+  addEventListener("keydown",e=>{if(e.key==="Escape"){fecha();comeca(null);devolve()}});
+});</script></body></html>

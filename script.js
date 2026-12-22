@@ -2,7 +2,6 @@
 const som = f => WA.sound.loadSound(f);
 let avisoAberto; // convite da Arena; some ao chegar em outro objeto, para o ESPAÇO valer para ele
 const tiraConvite = () => { avisoAberto?.remove(); avisoAberto = undefined; };
-const MESAS = [["s1",26,5],["s2",30,5],["s3",34,5],["e1",12,7],["c1",2,15],["c2",6,15],["c3",10,15],["c4",14,15],["c5",2,20],["c6",6,20],["c7",10,20],["c8",14,20],["c9",2,25],["c10",6,25],["c11",10,25],["c12",14,25],["o1",31,15],["o2",35,15],["o3",39,15],["o4",43,15],["o5",31,20],["o6",35,20],["o7",39,20],["o8",43,20],["o9",31,25],["o10",35,25],["o11",39,25],["o12",43,25]];
 
 // Iguais às de metas.js
 const METAS = [
@@ -20,7 +19,7 @@ function acao(area, message, callback) {
 }
 const dia = (d = new Date()) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 // Iguais às de dados.js
-const SALAS = { "Recepção": [24, 36], "Sala dos sócios": [31.5, 9], "Sala de reunião": [21, 8.7], "Sala do cliente": [42.5, 8.5], "Estúdio": [8, 7.5], "Comercial": [9.5, 18.8], "Operação": [38.5, 18.8], "Café do Pico": [8, 34.5], "Arena": [41.5, 34.3] };
+const SALAS = { "Recepção": [19, 31.5], "Sala dos sócios": [25.5, 9.5], "Sala de reunião": [17, 8.5], "Sala do cliente": [33.5, 8.5], "Estúdio": [8.5, 8.5], "Comercial": [7.5, 18.8], "Operação": [30.5, 18.8], "Café do Pico": [4.5, 28.7], "Arena": [27.5, 28.7] };
 let aberta = false;
 const fecha = () => { if (aberta) { aberta = false; WA.ui.modal.closeModal(); } };
 const janela = async (src, title, position = "right") => {
@@ -52,14 +51,14 @@ WA.onInit().then(() => {
   WA.event.broadcast("entrei", eu);
 
   // Volta para onde parou na última vez
-  let ultima = WA.player.state.lugar2; // mudar o nome quando a planta mudar
+  let ultima = WA.player.state.lugar3; // mudar o nome quando a planta mudar
   const voltar = ultima && Number.isFinite(ultima.x) && Number.isFinite(ultima.y) ? WA.player.teleport(ultima.x, ultima.y) : Promise.resolve();
   voltar.catch(() => {}).then(() => setInterval(async () => {
     if (saindo) return;
     const { x, y } = await WA.player.getPosition();
     if (ultima && ultima.x === x && ultima.y === y) return;
     ultima = { x, y };
-    WA.player.state.saveVariable("lugar2", ultima, { persist: true, scope: "room" });
+    WA.player.state.saveVariable("lugar3", ultima, { persist: true, scope: "room" });
   }, 1000));
 
   // O contorno do boneco mostra o status do dia escolhido em "Hoje"
@@ -102,10 +101,15 @@ WA.onInit().then(() => {
     ["tiktok", "TikTok Shop", "https://seller-br.tiktok.com"]
   ]) acao(area, `Aperte ESPAÇO para abrir o painel: ${nome}`, () => WA.nav.openTab(url));
 
-  // Mesas: cada pessoa põe nome, função, cor, item e recado
-  for (const [id] of MESAS) {
+  // Mesas: cada pessoa põe nome, função, cor, item e recado. Elas acompanham os móveis: podem mudar de lugar, sumir ou surgir
+  const areas = new Map();
+  function mesa(id, x, y) {
+    const nome = "mesa-" + id, feita = areas.get(id);
+    if (feita) { feita.x = x * 32; feita.y = (y + 1) * 32; return; }
+    areas.set(id, WA.room.area.create({ name: nome, x: x * 32, y: (y + 1) * 32, width: 96, height: 64 }));
     let msg;
-    WA.room.area.onEnter("mesa-" + id).subscribe(() => {
+    WA.room.area.onEnter(nome).subscribe(() => {
+      if (!mesasAgora().some(m => m[0] === id)) return;
       const m = (WA.state.mesas || {})[id];
       tiraConvite();
       msg?.remove();
@@ -114,23 +118,59 @@ WA.onInit().then(() => {
         callback: () => janela("mesa.html#" + id, "Mesa")
       });
     });
-    WA.room.area.onLeave("mesa-" + id).subscribe(({ reason }) => { msg?.remove(); msg = undefined; if (reason !== "initial") fecha(); });
+    WA.room.area.onLeave(nome).subscribe(({ reason }) => { msg?.remove(); msg = undefined; if (reason !== "initial") fecha(); });
   }
   // As placas de cada fileira só são carregadas quando alguém ocupa uma mesa dela
-  const fileiras = {}, criadas = new Set();
-  for (const [id, x, y] of MESAS) (fileiras[id[0] + y] ||= []).push([id, x, y]);
+  let criadas = {};
   const placas = () => {
-    const t = WA.state.mesas || {};
-    for (const [k, l] of Object.entries(fileiras)) if (!criadas.has(k) && l.some(([id]) => t[id])) {
-      criadas.add(k);
-      const [, x, y] = l[0], fim = l.at(-1)[1] + 3;
-      WA.room.website.create({ name: "placas-" + k, url: "placas.html#" + l.map(m => m[0]).join(), position: { x: x * 32, y: y * 32 + 17, width: (fim - x) * 32, height: 14 }, visible: true, allowApi: true, origin: "map", scale: 1 });
+    const t = WA.state.mesas || {}, fileiras = {}, novas = {};
+    for (const [id, x, y] of mesasAgora()) if (t[id]) (fileiras[(x < 19 ? "a" : "b") + y] ||= []).push([id, x, y]);
+    for (const l of Object.values(fileiras)) {
+      const y = l[0][2], xs = l.map(m => m[1]), x = Math.min(...xs), fim = Math.max(...xs) + 3;
+      novas["placas-" + l.map(m => m.join("_")).join("-")] = { url: "placas.html#" + l.map(m => m[0]).join(), position: { x: x * 32, y: y * 32 + 17, width: (fim - x) * 32, height: 14 } };
     }
+    for (const n in criadas) if (!novas[n]) WA.room.website.delete(n).catch(() => {});
+    for (const n in novas) if (!criadas[n]) WA.room.website.create({ name: n, ...novas[n], visible: true, allowApi: true, origin: "map", scale: 1 });
+    criadas = novas;
   };
-  placas();
+  // Móveis: só redesenha os quadros que mudaram em relação ao que está na tela
+  const quadros = l => {
+    const q = { moveis: new Map(), moveisacima: new Map(), colisoes: new Map() };
+    for (const [, t, x, y] of l) for (const [a, b, g1, g2, s] of CATALOGO[t][1]) {
+      const k = (x + a) + "," + (y + b);
+      if (g1) q.moveis.set(k, g1); if (g2) q.moveisacima.set(k, g2); if (s) q.colisoes.set(k, 1);
+    }
+    return q;
+  };
+  let tela = quadros(ORIGINAL);
+  const moveis = () => {
+    const l = itensAgora(), nova = quadros(l), muda = [];
+    for (const layer in nova) for (const k of new Set([...tela[layer].keys(), ...nova[layer].keys()])) if (tela[layer].get(k) !== nova[layer].get(k)) {
+      const [x, y] = k.split(",").map(Number);
+      muda.push({ x, y, tile: nova[layer].get(k) || null, layer });
+    }
+    if (muda.length) WA.room.setTiles(muda);
+    tela = nova;
+    const m = mesasAgora();
+    m.forEach(i => mesa(...i));
+    for (const [id, a] of areas) if (!m.some(i => i[0] === id)) a.y = -999 * 32; // mesa apagada: a área sai do mapa
+    placas();
+  };
+  moveis();
+  for (const v of ["moveis", "moveiseditor"]) WA.state.onVariableChange(v).subscribe(moveis);
   WA.state.onVariableChange("mesas").subscribe(placas);
+
+  // Camada transparente que recebe o duplo clique. No celular um toque já anda, então ela só entra para mexer nos móveis
+  const toque = matchMedia("(pointer: coarse)").matches;
+  const camada = WA.room.website.create({ name: "camada", url: "camada.html", position: { x: 0, y: 0, width: LARG * 32, height: ALT * 32 }, visible: !toque, allowApi: true, origin: "map", scale: 1 });
+  let volta;
+  WA.player.state.onVariableChange("camadaFora").subscribe(v => { if (!v || toque) return; camada.visible = false; clearTimeout(volta); volta = setTimeout(() => { camada.visible = true; }, v.ms); });
+  WA.player.state.onVariableChange("pondo").subscribe(v => { if (toque) { camada.visible = true; if (!v) setTimeout(() => { camada.visible = false; }, 8000); } });
+  WA.player.state.onVariableChange("catalogo").subscribe(v => { if (v) janela("moveis.html", "Decorar"); });
+  if (podeEditar()) WA.ui.actionBar.addButton({ id: "decorar", label: "Decorar", toolTip: "Adicionar, mover e apagar móveis", callback: () => janela("moveis.html", "Decorar") });
+
   WA.ui.actionBar.addButton({ id: "mesa", label: "Minha mesa", toolTip: "Ir para a sua mesa", callback: () => {
-    const m = MESAS.find(m => m[0] === WA.player.state.mesa);
+    const m = mesasAgora().find(m => m[0] === WA.player.state.mesa);
     if (m) WA.player.teleport((m[1] + 1.5) * 32, (m[2] + 1.5) * 32);
     else { const a = WA.ui.displayActionMessage({ message: "Você ainda não tem mesa. Pare em uma cadeira livre e aperte ESPAÇO", callback: () => {} }); setTimeout(() => a.remove(), 6000); }
   } });
@@ -178,7 +218,7 @@ WA.onInit().then(() => {
     if (WA.player.state.visitou) return;
     WA.player.state.saveVariable("visitou", true, { persist: true, scope: "room" });
     festa("Boas-vindas, " + WA.player.name);
-    const dica = WA.ui.displayActionMessage({ message: "Para andar até um lugar, clique nele com o botão direito (no trackpad, dois dedos). No celular, toque no lugar", callback: () => {} });
+    const dica = WA.ui.displayActionMessage({ message: "Para andar até um lugar, dê dois cliques nele. No celular, toque no lugar", callback: () => {} });
     setTimeout(() => dica.remove(), 15000);
   });
 }).catch(e => console.error("Escritório Hype:", e));
